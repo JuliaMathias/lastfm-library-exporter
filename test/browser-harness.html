@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Browser exporter checks</title>
+<h1>Browser exporter checks</h1><pre id="report" role="status">Running…</pre>
+<script type="module">
+import { parsePage } from '../browser/core.js';
+const report = document.getElementById('report');
+let checks = 0;
+const assert = (condition, message) => { if (!condition) throw Error(message); checks += 1; };
+const parse = (html) => new DOMParser().parseFromString(html, 'text/html');
+const wrap = (body) => '<html lang="en"><body>' + body + '</body></html>';
+const row = (kind, rank, name = 'Example') => {
+  const chart = ['artists','albums','tracks'].includes(kind);
+  return '<tr class="chartlist-row">' +
+    (chart ? '<td class="chartlist-index">' + rank + '</td>' : '') +
+    '<td class="chartlist-name"><a href="/music/Example/_/Song" title="' + name + '">' + name + '</a></td>' +
+    (kind === 'artists' ? '' : '<td class="chartlist-artist"><a title="Example Artist">Example Artist</a></td>') +
+    (chart ? '<td><span class="chartlist-count-bar-value">1,234 <span>scrobbles</span></span></td>' :
+      '<td class="chartlist-timestamp"><span title="Wednesday 2 Dec 2026, 3:42pm">an hour ago</span></td>' +
+      '<td class="chartlist-image"><img alt="Example Album"></td><td data-toggle-button-current-state="loved"></td>') +
+    '</tr>';
+};
+try {
+  for (const kind of ['artists','albums','tracks','scrobbles','loved']) {
+    const html = wrap('<table><tbody><tr class="chartlist-row chartlist__placeholder-name"><td></td></tr>' +
+      row(kind, 1) + row(kind, 2) + '</tbody></table><a>Time zone: America/Sao_Paulo</a>' +
+      '<nav><div class="pagination-next"><a href="?page=2">Next</a></div></nav>');
+    const current = 'https://www.last.fm/user/Example/' + (kind === 'loved' ? 'loved' : 'library/' + kind) + '?date_preset=ALL';
+    const result = parsePage(parse(html), kind, current);
+    assert(result.rows.length === 2, kind + ' skips placeholder rows');
+    assert(result.next.searchParams.get('page') === '2', kind + ' follows pagination');
+    assert(result.next.searchParams.get('date_preset') === 'ALL', kind + ' retains dates');
+    if (['artists','albums','tracks'].includes(kind)) {
+      assert(result.rows[0].scrobbles === 1234, kind + ' parses formatted play counts');
+    } else {
+      assert(result.rows[0].lastfm_timezone === 'America/Sao_Paulo', kind + ' preserves time zone');
+      assert(result.rows[0].loved === true, kind + ' preserves loved state');
+      assert(result.rows[0][kind === 'loved' ? 'loved_at_displayed' : 'played_at_displayed'].includes('2026'), kind + ' keeps full year');
+      assert(result.rows.length === 2, kind + ' preserves repeated plays');
+    }
+  }
+  for (const bad of [
+    '<h1>Sign in</h1>', '<h1>Verify you are human</h1>',
+    '<table><tbody><tr class="chartlist-row"><td class="chartlist-name"><a>X</a></td></tr></tbody></table>',
+  ]) {
+    let rejected = false;
+    try { parsePage(parse(wrap(bad)), 'tracks', 'https://www.last.fm/user/Example/library/tracks'); }
+    catch { rejected = true; }
+    assert(rejected, 'Unexpected and incomplete pages fail explicitly');
+  }
+  report.textContent = 'Passed ' + checks + ' browser parser checks.';
+} catch (error) {
+  report.textContent = 'FAILED: ' + error.message;
+}
+</script>
+</html>
