@@ -4,7 +4,15 @@ Export scrobbles, artist and album charts, tracks, and loved tracks as CSV or JS
 Choose a date range and optionally filter by artists from your synced library.
 This is an independent, single-user tool that runs on your computer.
 
-## Set up your account
+## Export from your browser
+
+For a page-based export using your existing Last.fm sign-in, run
+`node build-browser.mjs`, open `dist/browser-exporter.html`, and follow the
+bookmark installation instructions. This route supports ranked charts,
+scrobbling history, and loved tracks without an API key.
+See the [browser exporter guide](browser/README.md) for fields, limits, and validation.
+
+## Set up API access
 
 1. Install [Node.js](https://nodejs.org/) 22.16 or newer.
 2. Clone this repository or download and extract its ZIP.
